@@ -1,5 +1,19 @@
 # 更新日志
 
+## 2026-12-09
+
+### 多视频播放列表与随机/顺序选片
+- 背景视频从单个固定键改为 IndexedDB 播放列表：DB ptab-videos 升级到 v2，新建 playlist 对象库（keyPath id + autoIncrement，id 即添加顺序）；db.js 改为 listVideos / loadVideoById / addVideo / removeVideo，每个事务结束关闭连接并监听 versionchange，避免旧标签页阻塞升级
+- v1 的 uploaded_video 记录在升级时自动迁移为列表第一条，兼容旧的 { data: ArrayBuffer } 格式，升级不丢视频
+- App.jsx 新增 videoMode 设置（默认 random）：每次打开新标签页随机（尽量避开上一条）或顺序（按添加顺序轮播并回绕）选片；上次播放 id 存在 localStorage 的 newtab_last_video_id
+- 设置面板改为视频列表：行尾 ✕ 删除、当前播放行高亮加 Playing 标记、点击或拖拽一次添加多个文件；新增 Playback 区块切换 Random / Sequential，保存后下次打开新标签页生效
+- 设置面板布局调整：添加区（Click or drag videos here）移到播放列表上方；点击列表中的视频名立即切换播放（App.handleSelectVideo），文件名改为按钮样式并更新 newtab_last_video_id
+- 删除正在播放的视频立即接替（顺序模式取原位置下一条，随机模式重新随机），列表清空回退主题色兜底背景；添加视频不打断当前播放
+- VideoBackground 的 source 去掉写死的 video/mp4 类型，兼容 WebM / OGG
+- 版本号 0.2.0 → 0.3.0（public/manifest.json 与 package.json 同步）
+- 更新 README：多视频列表、随机/顺序播放、点击名称切换、旧数据迁移说明与版本示例
+- 同步更新 overview.md、architecture.md、components.md
+
 ## 2026-10-29
 
 ### 设置面板限高滚动与主题色背景

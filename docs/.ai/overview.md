@@ -8,9 +8,9 @@ PTab 是一个以本地视频为背景的沉浸式 Chrome 新标签页扩展。�
 
 | 功能         | 描述                                         |
 | ------------ | -------------------------------------------- |
-| 全屏视频背景 | 上传本地视频作为背景，完全离线               |
+| 全屏视频背景 | 本地视频列表作为背景，每次打开新标签页随机或顺序选一条，完全离线 |
 | 实时时钟     | 大字 HH:MM + 秒数高亮，每秒更新，可在设置中开关 |
-| 个性化设置   | 上传视频、开关时钟与日期、九宫格自定义时钟位置、调整遮罩深度、自定义主题色 |
+| 个性化设置   | 拖拽添加 / 删除多个视频、切换随机与顺序播放、开关时钟与日期、九宫格自定义时钟位置、调整遮罩深度、自定义主题色 |
 | 轻量无依赖   | 设置存 localStorage，视频存 IndexedDB，不联网，无追踪 |
 
 ## 技术栈
@@ -108,23 +108,27 @@ const DEFAULT_SETTINGS = {
   clockPos: "mc",         // 时钟九宫格位置（tl/tc/tr/ml/mc/mr/bl/bc/br）
   overlayOpacity: 0.35,   // 遮罩透明度
   accentColor: "#f0c040", // 主题色
+  videoMode: "random",    // 选片方式：random / sequential
 };
 ```
 
 ### App 组件初始化逻辑
 
 - 从 localStorage 读取已保存设置，与 DEFAULT_SETTINGS 合并（缺失字段回落到默认值）
-- 背景视频从 IndexedDB 异步读取，与设置相互独立
+- 挂载时从 IndexedDB 读取视频列表，按 videoMode 选一条播放；上次播放的 id 存在 localStorage 的 newtab_last_video_id
 
 ### localStorage Key
 
-- newtab_settings - 存储用户设置（showClock、clockPos、overlayOpacity、accentColor）
+- newtab_settings - 存储用户设置（showClock、clockPos、overlayOpacity、accentColor、videoMode）
+- newtab_last_video_id - 上一次播放的视频 id，用于顺序播放与随机去重
 
 ## 关键特性说明
 
 ### 视频背景
 
-- 支持 MP4 和 WebM 格式
+- 支持多个本地视频组成播放列表，每次打开新标签页随机（默认）或顺序选一条
+- 随机模式会尽量避开上一次播放的视频；顺序模式按添加顺序轮播并回绕
+- 支持 MP4、WebM 和 OGG 格式
 - 自动循环播放，静音（Chrome 要求）
 - 加载失败时保持深色兜底渐变背景
 - 未上传视频时兜底背景使用系统色（Canvas），跟随浏览器当前亮/暗主题，文字同步改用系统前景色
@@ -164,11 +168,13 @@ const PRESET_COLORS = [
 ];
 ```
 
-## 视频上传功能说明
+## 视频列表功能说明
 
 ### 存储位置
 
-- 通过 src/utils/db.js 存入 IndexedDB：数据库 ptab-videos，对象库 videos，固定键 uploaded_video
+- 通过 src/utils/db.js 存入 IndexedDB：数据库 ptab-videos，对象库 playlist（keyPath id + autoIncrement，id 即添加顺序）
+- 每条记录为 { id, name, type, blob, addedAt }，blob 直接存 File/Blob，不转 ArrayBuffer
+- 从 v1 升级时会把原来 videos 库中固定键 uploaded_video 的单视频自动迁移为列表第一条
 
 ### 支持的视频格式
 
@@ -178,6 +184,7 @@ const PRESET_COLORS = [
 
 ### 使用方法
 
-1. 打开设置面板，点击上传区域或直接拖拽视频文件
-2. 视频立即存入 IndexedDB 并作为新标签页背景播放
-3. 已上传视频可通过 Change 替换或 Remove 移除
+1. 打开设置面板，点击顶部添加区域或直接拖拽一个 / 多个视频文件
+2. 视频立即存入 IndexedDB 并出现在下方的 Background Videos 列表中
+3. 点击列表中的视频名立即切换播放；点击行尾的 ✕ 从列表移除。删除正在播放的视频会立即切换到下一条，列表清空则回到主题色兜底背景
+4. 在 Playback 中切换 Random / Sequential，保存后从下一次打开新标签页开始生效

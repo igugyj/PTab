@@ -519,47 +519,126 @@ html, body, #root {
   color: var(--sp-faint);
 }
 
-.uploaded-info {
+/* 紧凑的“添加更多视频”区域 */
+.upload-zone.compact {
+  padding: 0.9rem 1rem;
+}
+.upload-zone.compact .upload-icon {
+  font-size: 1.2rem;
+}
+
+/* ── 视频播放列表 ── */
+
+.video-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.video-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0.6rem 1rem;
+  gap: 0.5rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.9rem;
   background: var(--sp-fill);
   border: 1px solid var(--sp-edge);
   border-radius: 12px;
 }
-.uploaded-name {
-  font-size: 0.85rem;
+
+/* 正在播放的一条：描边与底色跟随主题色 */
+.video-item.active {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.video-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: 0.82rem;
+  text-align: left;
   color: var(--sp-soft);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 180px;
+  cursor: pointer;
+  transition: color 0.15s;
 }
-.uploaded-actions {
+.video-name:hover {
+  color: CanvasText;
+}
+.video-name:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.video-playing {
+  flex-shrink: 0;
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  /* 与前景色混合，浅色主题下也保持可读 */
+  color: color-mix(in srgb, var(--accent) 70%, CanvasText);
+}
+
+.video-remove {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--sp-faint);
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.video-remove:hover {
+  background: color-mix(in srgb, #ff6b6b 18%, transparent);
+  color: #ff6b6b;
+}
+
+/* ── 播放模式（随机 / 顺序） ── */
+
+.mode-options {
   display: flex;
   gap: 0.4rem;
 }
 
-.btn-upload,
-.btn-remove {
-  padding: 0.3rem 0.8rem;
-  border-radius: 6px;
-  border: none;
+.mode-option {
+  flex: 1;
+  padding: 0.5rem 0.8rem;
   font-family: 'Noto Serif SC', serif;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--sp-dim);
+  background: var(--sp-fill);
+  border: 1px solid var(--sp-edge);
+  border-radius: 10px;
   cursor: pointer;
-  transition: opacity 0.15s;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
 }
-.btn-upload {
-  background: var(--accent);
-  color: #000;
+.mode-option:hover {
+  border-color: color-mix(in srgb, CanvasText 30%, transparent);
 }
-.btn-remove {
-  background: rgba(255, 80, 80, 0.2);
-  color: #ff6b6b;
+.mode-option.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: CanvasText;
 }
-.btn-upload:hover,
-.btn-remove:hover {
-  opacity: 0.8;
+
+/* 设置项下方的辅助说明 */
+.settings-hint {
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--sp-faint);
 }

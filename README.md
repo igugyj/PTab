@@ -18,9 +18,10 @@
 
 ## 功能
 
-- **全屏视频背景** — 通过设置面板上传本地视频，完全离线，无需联网
+- **全屏视频背景** — 本地视频列表，每次打开新标签页随机或顺序选一条，完全离线，无需联网
+- **多视频播放列表** — 设置面板中点击或拖拽一次添加多个视频，点击视频名立即切换，点 ✕ 从列表移除
 - **实时时钟** — 大字 HH:MM + 秒数高亮，每秒更新，可在设置中整体开关
-- **个性化设置** — 上传视频、开关时钟与日期、九宫格自定义时钟位置、调整遮罩深度、自定义主题色
+- **个性化设置** — 切换随机 / 顺序播放、开关时钟与日期、九宫格自定义时钟位置、调整遮罩深度、自定义主题色
 - **轻量无依赖** — 数据存 localStorage + IndexedDB，不联网，无追踪
 
 ---
@@ -62,10 +63,10 @@ PTab/
 │   ├── components/
 │   │   ├── VideoBackground.jsx  # 全屏视频 + 遮罩
 │   │   ├── Clock.jsx            # 实时时钟
-│   │   └── SettingsPanel.jsx    # 设置面板（含上传、时钟开关）
+│   │   └── SettingsPanel.jsx    # 设置面板（视频列表、播放模式、时钟等）
 │   ├── utils/
-│   │   └── db.js                # IndexedDB 存储
-│   ├── App.jsx                  # 根组件 / 状态管理
+│   │   └── db.js                # IndexedDB 播放列表存储
+│   ├── App.jsx                  # 根组件 / 状态管理 / 选片逻辑
 │   ├── App.css                  # 全局样式
 │   └── main.jsx                 # 入口文件
 ├── .github/workflows/release.yml # Release 自动构建发布
@@ -128,11 +129,15 @@ npm run build:firefox
 
 ## 自定义
 
-### 上传视频
+### 视频列表与播放
 
-打开设置面板 → 点击上传区域或拖拽视频文件到区域中 → 自动存储。支持 `.mp4`、`.webm`、`.ogg` 格式。
+打开设置面板 → 点击顶部添加区或拖拽一个 / 多个视频文件，视频会自动存入 IndexedDB 并出现在下方列表中。
 
-已上传的视频可通过 [Change] 替换或 [Remove] 移除。
+- 点击列表中的视频名立即切换播放
+- 点击行尾的 ✕ 从列表移除；删除正在播放的视频会自动接替下一条，清空列表则回到主题色背景
+- 在 **Playback** 中切换 **Random**（默认，尽量不重复上一条）或 **Sequential**（按添加顺序轮播并回绕），保存后从下一次打开新标签页开始生效
+- 支持 `.mp4`、`.webm`、`.ogg` 格式
+- 旧版本保存的单个视频会在升级后自动迁移为列表第一条
 
 ### 显示开关
 
@@ -150,7 +155,7 @@ npm run build:firefox
 
 ## 自动发布（GitHub Actions）
 
-推送 `v*` 标签（须与 `public/manifest.json` 的 `version` 一致，例如 `v0.0.2`）后，`.github/workflows/release.yml` 会自动执行 lint、构建 Chrome 与 Firefox 版本并创建 GitHub Release，附带 `ptab-chrome.zip` 与 `ptab-firefox.zip`。也可在 Actions 页面手动触发该工作流（仅构建并上传产物，不创建 Release）。
+推送 `v*` 标签（须与 `public/manifest.json` 的 `version` 一致，例如 `v0.3.0`）后，`.github/workflows/release.yml` 会自动执行 lint、构建 Chrome 与 Firefox 版本并创建 GitHub Release，附带 `ptab-chrome.zip` 与 `ptab-firefox.zip`。也可在 Actions 页面手动触发该工作流（仅构建并上传产物，不创建 Release）。
 
 ---
 
@@ -162,7 +167,7 @@ npm run build:firefox
 | Vite 7       | 构建工具                         |
 | CSS3         | 样式（毛玻璃 / 动画 / CSS 变量） |
 | localStorage | 设置持久化                       |
-| IndexedDB    | 视频文件持久化                   |
+| IndexedDB    | 视频列表持久化                   |
 | MV3          | 扩展规范                         |
 
 ---
@@ -170,7 +175,13 @@ npm run build:firefox
 ## 常见问题
 
 **视频不播放，显示深色背景？**
-检查上传的视频格式是否为支持的格式（MP4 / WebM / OGG），或尝试重新上传。
+先确认视频格式为支持的格式（MP4 / WebM / OGG）。如果列表中的某个文件已损坏，点击其它视频名切换，或点行尾的 ✕ 将它移除。
+
+**之前上传的视频还在吗？**
+还在。升级后会自动迁移到视频列表的第一条，无需重新上传。
+
+**切换了 Random / Sequential，为什么当前标签页没变化？**
+播放模式在保存后的下一次打开新标签页时生效，当前标签页不会立即换片。
 
 **修改代码后扩展没更新？**
 重新 `npm run build:chrome`，然后在 `chrome://extensions/` 页面点击扩展的刷新图标，再打开新标签页。

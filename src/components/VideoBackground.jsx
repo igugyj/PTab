@@ -29,7 +29,7 @@ export default function VideoBackground({ src, overlayOpacity }) {
           playsInline
           onError={() => setHasError(true)}
         >
-          <source src={src} type="video/mp4" />
+          <source src={src} />
         </video>
       ) : (
         <div className="video-fallback" />

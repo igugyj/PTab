@@ -49,7 +49,8 @@ App (根组件)
 └── SettingsPanel (设置面板，条件渲染)
     ├── SettingsHeader (标题栏)
     ├── SettingsBody (内容区)
-    │   ├── Video Upload (视频上传 - 点击或拖拽)
+    │   ├── Video Playlist (添加区在上、列表在下，点击名称切换播放)
+    │   ├── Playback Mode (随机 / 顺序选片)
     │   ├── Clock Toggle (时钟与日期开关)
     │   ├── Opacity Slider (遮罩透明度)
     │   └── Color Picker (主题色)
@@ -92,17 +93,27 @@ App (根组件)
                    └──────────────┘
 ```
 
-### 视频上传数据流
+### 视频上传与播放数据流
 
 ```
-SettingsPanel（点击 / 拖拽选择文件）
-    ↓ saveVideo(file)
-src/utils/db.js —— 写入 IndexedDB（库 ptab-videos，键 uploaded_video）
-    ↓ loadVideo()
-App.jsx —— uploadedVideo state → URL.createObjectURL(blob)
+SettingsPanel（点击 / 拖拽选择一个或多个文件）
+    ↓ onAddVideos(files)
+App.handleAddVideos —— addVideo(file) 逐个写入 IndexedDB（库 ptab-videos，对象库 playlist）
+    ↓ listVideos()
+App.videos state（元数据列表：[{id, name}]）
+    ↓ pickVideo()（打开页面时）
+App.activeVideo state → URL.createObjectURL(blob)
     ↓ videoUrl prop
 VideoBackground —— <video> 播放对象 URL
 ```
+
+选片规则（App.jsx 的 pickVideo）：
+
+- 随机（默认）：从列表中随机取一条，多于一条时排除上一次播放的那条
+- 顺序：按添加顺序取上一条的下一条，末尾回绕；首次打开取第一条
+- 上一次播放的 id 存在 localStorage 的 newtab_last_video_id，供下次打开计算
+- 删除正在播放的视频时立即接替：顺序模式取原位置的下一条，随机模式重新随机；列表清空则回到主题色兜底背景
+- 点击列表中的视频名可立即切换播放，同时更新 newtab_last_video_id
 
 ## 状态管理
 
@@ -110,8 +121,9 @@ VideoBackground —— <video> 播放对象 URL
 
 | 状态         | 类型    | 说明                                                        |
 | ------------ | ------- | ----------------------------------------------------------- |
-| settings      | Object  | 用户设置（showClock, clockPos, overlayOpacity, accentColor） |
-| uploadedVideo | Object  | IndexedDB 读出的已上传视频 {name, blob}，无则 null   |
+| settings      | Object  | 用户设置（showClock, clockPos, overlayOpacity, accentColor, videoMode） |
+| videos        | Array   | IndexedDB 播放列表的元数据 [{id, name, addedAt}]            |
+| activeVideo   | Object  | 本次打开的当前视频 {id, name, blob}，无则 null              |
 | showSettings  | Boolean | 设置面板显示/隐藏状态                                |
 
 ### SettingsPanel 本地状态
@@ -184,20 +196,22 @@ useEffect 触发 → 保存到 localStorage
 onClose() → setShowSettings(false)
 ```
 
-### 上传视频
+### 上传 / 删除 / 切换视频
 
 ```
-用户点击上传区域或拖拽文件
+用户点击添加区域、拖拽一个或多个文件、点击列表视频名，或在列表行点击 ✕
     ↓
-handleFile / handleDrop → saveVideo(file) 写入 IndexedDB
+handleFiles / handleDrop / onSelectVideo / handleRemove
     ↓
-onUploadedChange() → App.refreshUploaded() → loadVideo()
+onAddVideos(file) / onSelectVideo(id) / onRemoveVideo(id)
     ↓
-setUploadedVideo → 生成新的 videoUrl
+App 调 addVideo / loadVideoById / removeVideo 读写 IndexedDB
     ↓
-VideoBackground 收到新 src → effect 调用 videoRef.load()
+App.refreshVideos() → listVideos() 刷新元数据列表
     ↓
-新视频开始播放
+（切换或删除的是当前视频时）playVideo() → setActiveVideo
+    ↓
+生成新的 videoUrl → VideoBackground 收到新 src → videoRef.load() → 开始播放
 ```
 
 ## 性能优化点
@@ -214,7 +228,8 @@ VideoBackground 收到新 src → effect 调用 videoRef.load()
 
 | 功能             | 文件位置                                        | 说明                     |
 | ---------------- | ----------------------------------------------- | ------------------------ |
-| 上传/替换视频    | SettingsPanel.jsx + utils/db.js                 | 经设置面板存入 IndexedDB |
+| 上传/删除视频    | SettingsPanel.jsx + utils/db.js                 | 经设置面板维护 IndexedDB 播放列表 |
+| 选片规则         | App.jsx 的 pickVideo / videoMode                | 随机 / 顺序，localStorage 记录上次播放 |
 | 添加设置项       | App.jsx 的 DEFAULT_SETTINGS + SettingsPanel.jsx | 添加新字段和 UI          |
 | 修改主题色       | SettingsPanel.jsx 的 PRESET_COLORS              | 数组中追加颜色           |
 | 构建与发布       | vite.config.js、.github/workflows/release.yml   | 输出目录与 Release 流程  |

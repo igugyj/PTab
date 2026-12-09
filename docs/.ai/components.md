@@ -20,8 +20,9 @@
 
 | 状态          | 类型    | 默认值           | 说明                                       |
 | ------------- | ------- | ---------------- | ------------------------------------------ |
-| settings      | Object  | DEFAULT_SETTINGS | 用户设置（showClock, clockPos, overlayOpacity, accentColor） |
-| uploadedVideo | Object  | null             | IndexedDB 读出的已上传视频 {name, blob}，无则 null |
+| settings      | Object  | DEFAULT_SETTINGS | 用户设置（showClock, clockPos, overlayOpacity, accentColor, videoMode） |
+| videos        | Array   | []               | IndexedDB 播放列表元数据 [{id, name, addedAt}] |
+| activeVideo   | Object  | null             | 本次打开播放的视频 {id, name, blob}，无则 null |
 | showSettings  | Boolean | false            | 设置面板显示状态                           |
 
 ### Imports
@@ -30,7 +31,7 @@
 import VideoBackground from "./components/VideoBackground";
 import Clock from "./components/Clock";
 import SettingsPanel from "./components/SettingsPanel";
-import { loadVideo } from "./utils/db";
+import { listVideos, loadVideoById, addVideo, removeVideo } from "./utils/db";
 ```
 
 ### DEFAULT_SETTINGS
@@ -41,17 +42,20 @@ const DEFAULT_SETTINGS = {
   clockPos: "mc",         // 时钟九宫格位置（tl/tc/tr/ml/mc/mr/bl/bc/br）
   overlayOpacity: 0.35,
   accentColor: "#f0c040",
+  videoMode: "random",    // 每次打开新标签页的选片方式：random / sequential
 };
 ```
 
 ### 主要逻辑
 
 1. 初始化: 从 localStorage 读取设置并与 DEFAULT_SETTINGS 合并，解析失败则用默认值
-2. 视频加载: 挂载时 loadVideo() 从 IndexedDB 读取，用 useMemo 生成对象 URL 交给 VideoBackground（只在视频本体变化时重建，普通重渲染不换 src），卸载时 revoke
+2. 视频加载: 挂载时 listVideos() 读取播放列表，pickVideo() 按 videoMode 选一条，loadVideoById() 读出 blob，用 useMemo 生成对象 URL 交给 VideoBackground（只在视频本体变化时重建，普通重渲染不换 src），卸载时 revoke
 3. 自动保存: useEffect 监听 settings 变化，自动保存到 localStorage
 4. 主题注入: 通过 CSS 变量 --accent 传递主题色给子组件
 5. 时钟开关: settings.showClock 为 false 时不渲染 Clock（时间与日期同时隐藏）
 6. 时钟位置: settings.clockPos 决定 .content 的 pos-* 类，九宫格切换时钟与日期的显示位置（默认 mc 居中）
+7. 播放列表维护: handleAddVideos 逐个 addVideo 后刷新列表（原本无视频时立即选一条播放）；handleRemoveVideo 删除后刷新列表，删的是当前视频则立即接替（顺序模式取原位置下一条，随机模式重新随机），列表清空则回退主题色背景
+8. 选片记忆: 上次播放的 id 写入 localStorage 的 newtab_last_video_id；随机模式少于两条时不重复排除，顺序模式按 id 升序（即添加顺序）轮播并回绕
 
 ### 初始化 State 逻辑
 
@@ -85,9 +89,11 @@ const [settings, setSettings] = useState(() => {
   {showSettings && (
     <SettingsPanel
       settings={settings}
-      uploadedVideo={uploadedVideo}
+      videos={videos}
+      activeVideoId={activeVideo?.id ?? null}
       onChange={handleChange}
-      onUploadedChange={refreshUploaded}
+      onAddVideos={handleAddVideos}
+      onRemoveVideo={handleRemoveVideo}
       onClose={() => setShowSettings(false)}
     />
   )}
@@ -142,7 +148,7 @@ const [settings, setSettings] = useState(() => {
       playsInline
       onError={() => setHasError(true)}
     >
-      <source src={src} type="video/mp4" />
+      <source src={src} />
     </video>
   ) : (
     <div className="video-fallback" />
@@ -255,9 +261,12 @@ pad(12); // "12"
 | Prop             | 类型     | 必填 | 说明                               |
 | ---------------- | -------- | ---- | ---------------------------------- |
 | settings         | Object   | 是   | 当前设置对象                       |
-| uploadedVideo    | Object   | 否   | 已上传视频 {name, blob}，无则 null |
+| videos           | Array    | 是   | 播放列表元数据 [{id, name, addedAt}] |
+| activeVideoId    | Number 或 null | 是 | 当前正在播放的视频 id              |
 | onChange         | Function | 是   | 保存时的回调，接收新 settings 对象 |
-| onUploadedChange | Function | 是   | 视频上传 / 删除后的刷新回调        |
+| onAddVideos      | Function | 是   | 添加视频回调，接收 File 数组       |
+| onSelectVideo    | Function | 是   | 点击视频名切换播放的回调，接收 id  |
+| onRemoveVideo    | Function | 是   | 按 id 删除视频的回调               |
 | onClose          | Function | 是   | 关闭面板的回调                     |
 
 ### State
@@ -278,12 +287,22 @@ const [local, setLocal] = useState({ ...settings });
 
 ```javascript
 import { useState, useRef } from "react";
-import { saveVideo, deleteVideo } from "../utils/db";
 ```
 
-视频通过 IndexedDB 持久化，见 src/utils/db.js。
+视频的增删与读取由 App 统一处理，面板只触发回调，见 src/utils/db.js。
 
 ### 常量
+
+#### VIDEO_MODES
+
+播放模式选项（顺序与渲染顺序一致）：
+
+```javascript
+const VIDEO_MODES = [
+  { value: "random", label: "Random" },
+  { value: "sequential", label: "Sequential" },
+];
+```
 
 #### PRESET_COLORS
 
@@ -344,7 +363,7 @@ const update = (key, value) => setLocal((prev) => ({ ...prev, [key]: value }));
 
 #### handleFile(e)
 
-文件选择回调: 取第一个文件，saveVideo() 写入 IndexedDB，调用 onUploadedChange() 刷新父组件，期间 uploading 为 true
+文件选择回调: 取 input 的全部文件（支持多选），重置 input.value 以允许重复选择同一文件，交给 handleFiles 过滤 video/* 后调用 onAddVideos，期间 uploading 为 true
 
 #### handleDragEnter(e) / handleDragLeave(e) / handleDragOver(e)
 
@@ -352,11 +371,15 @@ const update = (key, value) => setLocal((prev) => ({ ...prev, [key]: value }));
 
 #### handleDrop(e)
 
-拖拽放下回调: 校验 video/* 类型后执行与 handleFile 相同的保存流程，并重置计数与高亮
+拖拽放下回调: 重置计数与高亮后，把 dataTransfer.files 交给 handleFiles，可一次加入多个视频
 
-#### handleRemove()
+#### handleRemove(id)
 
-删除回调: deleteVideo() 后调用 onUploadedChange() 刷新父组件
+删除回调: 调用 onRemoveVideo(id)，由 App 更新 IndexedDB 与当前播放状态
+
+#### 点击视频名
+
+列表行的视频名是按钮，点击调用 onSelectVideo(id)，由 App 立即切换播放并更新 newtab_last_video_id；当前播放行显示 Playing
 
 ### 渲染结构
 
@@ -377,36 +400,69 @@ const update = (key, value) => setLocal((prev) => ({ ...prev, [key]: value }));
       </button>
     </div>
     <div className="settings-body">
-      {/* 视频上传 */}
+      {/* 添加区在上，播放列表在下 */}
       <section className="settings-section">
-        <label className="settings-label">Background Video</label>
-        {uploadedVideo ? (
-          <div className="uploaded-info">
-            <span className="uploaded-name">{uploadedVideo.name}</span>
-            <div className="uploaded-actions">
-              <button className="btn-upload" onClick={() => fileRef.current?.click()}>
-                Change
-              </button>
-              <button className="btn-remove" onClick={handleRemove}>
-                Remove
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div
-            className={`upload-zone${dragging ? " drag-over" : ""}`}
-            onClick={() => fileRef.current?.click()}
-          >
-            {uploading ? <span>Uploading…</span> : <span>Click or drag a video here</span>}
-          </div>
-        )}
+        <label className="settings-label">Background Videos</label>
+        <div
+          className={`upload-zone compact${dragging ? " drag-over" : ""}`}
+          onClick={() => fileRef.current?.click()}
+        >
+          {uploading ? <span>Adding…</span> : <span>Click or drag videos here</span>}
+        </div>
         <input
           ref={fileRef}
           type="file"
           accept="video/mp4,video/webm,video/ogg"
+          multiple
           hidden
           onChange={handleFile}
         />
+        {videos.length > 0 && (
+          <ul className="video-list">
+            {videos.map((video) => (
+              <li
+                key={video.id}
+                className={`video-item${video.id === activeVideoId ? " active" : ""}`}
+              >
+                <button
+                  type="button"
+                  className="video-name"
+                  onClick={() => onSelectVideo(video.id)}
+                >
+                  {video.name}
+                </button>
+                {video.id === activeVideoId && (
+                  <span className="video-playing">Playing</span>
+                )}
+                <button
+                  type="button"
+                  className="video-remove"
+                  onClick={() => handleRemove(video.id)}
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {/* 播放模式 */}
+      <section className="settings-section">
+        <label className="settings-label">Playback</label>
+        <div className="mode-options" role="group" aria-label="Video playback order">
+          {VIDEO_MODES.map((mode) => (
+            <button
+              key={mode.value}
+              type="button"
+              className={`mode-option${local.videoMode === mode.value ? " active" : ""}`}
+              onClick={() => update("videoMode", mode.value)}
+              aria-pressed={local.videoMode === mode.value}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+        <p className="settings-hint">A video is picked each time you open a new tab.</p>
       </section>
       {/* 时钟显示开关 */}
       <section className="settings-section">
@@ -506,8 +562,15 @@ const update = (key, value) => setLocal((prev) => ({ ...prev, [key]: value }));
 | .pos-grid        | 时钟位置九宫格容器（3x3）        |
 | .pos-cell        | 九宫格格子，小横条位置即显示位置，选中态为 var(--accent) |
 | .settings-slider   | 透明度滑块                            |
-| .upload-zone       | 视频上传区（点击 / 拖拽）              |
-| .uploaded-info     | 已上传视频信息条                      |
+| .upload-zone       | 视频添加区（点击 / 拖拽），.compact 为列表下方的紧凑样式 |
+| .video-list        | 背景视频列表容器                      |
+| .video-item        | 列表行，.active 为当前播放的一条（描边与底色用 var(--accent)） |
+| .video-name        | 文件名按钮，点击切换播放，超长省略    |
+| .video-playing     | 当前播放标记文字                      |
+| .video-remove      | 行尾圆形 ✕ 删除按钮                   |
+| .mode-options      | 播放模式（Random / Sequential）容器   |
+| .mode-option       | 模式按钮，选中态用 var(--accent)      |
+| .settings-hint     | 设置项下方的辅助说明文字              |
 | .color-presets     | 颜色选择区容器                        |
 | .color-dot         | 预设色块按钮                          |
 | .color-picker      | 自定义颜色输入框                      |

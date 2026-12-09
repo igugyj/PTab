@@ -1,5 +1,4 @@
 import { useState, useRef } from 'react'
-import { saveVideo, deleteVideo } from '../utils/db'
 
 const PRESET_COLORS = ['#f0c040', '#60d0f0', '#f08060', '#80e0a0', '#e080d0', '#ffffff']
 
@@ -17,7 +16,21 @@ const POSITION_LABELS = {
   br: 'Bottom right',
 }
 
-export default function SettingsPanel({ settings, uploadedVideo, onChange, onUploadedChange, onClose }) {
+const VIDEO_MODES = [
+  { value: 'random', label: 'Random' },
+  { value: 'sequential', label: 'Sequential' },
+]
+
+export default function SettingsPanel({
+  settings,
+  videos,
+  activeVideoId,
+  onChange,
+  onAddVideos,
+  onSelectVideo,
+  onRemoveVideo,
+  onClose,
+}) {
   const [local, setLocal] = useState({ ...settings })
   const [uploading, setUploading] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -30,21 +43,29 @@ export default function SettingsPanel({ settings, uploadedVideo, onChange, onUpl
   const isFileDrag = (e) =>
     Array.from(e.dataTransfer?.types || []).includes('Files')
 
-  const handleFile = async (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+  // 点击选择与拖拽共用：一次加入所有视频文件
+  const handleFiles = async (fileList) => {
+    if (uploading) return
+    const videoFiles = Array.from(fileList || []).filter((file) =>
+      file.type.startsWith('video/'),
+    )
+    if (!videoFiles.length) return
     setUploading(true)
     try {
-      await saveVideo(file)
-      await onUploadedChange()
+      await onAddVideos(videoFiles)
     } finally {
       setUploading(false)
     }
   }
 
-  const handleRemove = async () => {
-    await deleteVideo()
-    await onUploadedChange()
+  const handleFile = async (e) => {
+    const { files } = e.target
+    e.target.value = '' // 允许再次选择同一个文件
+    await handleFiles(files)
+  }
+
+  const handleRemove = async (id) => {
+    await onRemoveVideo(id)
   }
 
   const handleSave = () => {
@@ -79,15 +100,7 @@ export default function SettingsPanel({ settings, uploadedVideo, onChange, onUpl
     e.preventDefault()
     dragCounter.current = 0
     setDragging(false)
-    const file = e.dataTransfer.files?.[0]
-    if (!file || !file.type.startsWith('video/')) return
-    setUploading(true)
-    try {
-      await saveVideo(file)
-      await onUploadedChange()
-    } finally {
-      setUploading(false)
-    }
+    await handleFiles(e.dataTransfer.files)
   }
 
   return (
@@ -107,47 +120,92 @@ export default function SettingsPanel({ settings, uploadedVideo, onChange, onUpl
 
         <div className="settings-body">
           <section className="settings-section">
-            <label className="settings-label">Background Video</label>
+            <label className="settings-label">
+              Background Videos{videos.length > 0 ? ` — ${videos.length}` : ''}
+            </label>
 
-            {uploadedVideo ? (
-              <div className="uploaded-info">
-                <span className="uploaded-name">{uploadedVideo.name}</span>
-                <div className="uploaded-actions">
-                  <button
-                    className="btn-upload"
-                    onClick={() => fileRef.current?.click()}
-                  >
-                    Change
-                  </button>
-                  <button className="btn-remove" onClick={handleRemove}>
-                    Remove
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div
-                className={`upload-zone${dragging ? ' drag-over' : ''}`}
-                onClick={() => fileRef.current?.click()}
-              >
-                {uploading ? (
-                  <span>Uploading…</span>
-                ) : (
-                  <>
-                    <span className="upload-icon">📁</span>
-                    <span>{dragging ? 'Drop it!' : 'Click or drag a video here'}</span>
-                    <span className="upload-hint">.mp4, .webm, or .ogg</span>
-                  </>
-                )}
-              </div>
+            <div
+              className={`upload-zone compact${dragging ? ' drag-over' : ''}`}
+              onClick={() => fileRef.current?.click()}
+            >
+              {uploading ? (
+                <span>Adding…</span>
+              ) : (
+                <>
+                  <span className="upload-icon">📁</span>
+                  <span>{dragging ? 'Drop it!' : 'Click or drag videos here'}</span>
+                  <span className="upload-hint">Add one or more .mp4, .webm, or .ogg files</span>
+                </>
+              )}
+            </div>
+
+            {videos.length > 0 && (
+              <ul className="video-list">
+                {videos.map((video) => {
+                  const playing = video.id === activeVideoId
+                  return (
+                    <li
+                      key={video.id}
+                      className={`video-item${playing ? ' active' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        className="video-name"
+                        title={playing ? video.name : `Play ${video.name}`}
+                        onClick={() => onSelectVideo(video.id)}
+                      >
+                        {video.name}
+                      </button>
+                      {playing && (
+                        <span className="video-playing">Playing</span>
+                      )}
+                      <button
+                        type="button"
+                        className="video-remove"
+                        onClick={() => handleRemove(video.id)}
+                        title="Remove from list"
+                        aria-label={`Remove ${video.name}`}
+                      >
+                        ✕
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
             )}
 
             <input
               ref={fileRef}
               type="file"
               accept="video/mp4,video/webm,video/ogg"
+              multiple
               style={{ display: 'none' }}
               onChange={handleFile}
             />
+          </section>
+
+          <section className="settings-section">
+            <label className="settings-label">Playback</label>
+            <div
+              className="mode-options"
+              role="group"
+              aria-label="Video playback order"
+            >
+              {VIDEO_MODES.map((mode) => (
+                <button
+                  key={mode.value}
+                  type="button"
+                  className={`mode-option${local.videoMode === mode.value ? ' active' : ''}`}
+                  onClick={() => update('videoMode', mode.value)}
+                  aria-pressed={local.videoMode === mode.value}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+            <p className="settings-hint">
+              A video is picked each time you open a new tab.
+            </p>
           </section>
 
           <section className="settings-section">
