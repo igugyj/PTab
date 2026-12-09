@@ -1,18 +1,24 @@
 # PTab
 
-> 以本地视频为背景的沉浸式新标签页扩展（支持 Chrome / Edge / Firefox）
+<div align=center>
 
-**AI 开发文档**: [docs/.ai/index.md](docs/.ai/index.md)
+<img width="20%" height="auto" src="public/icon.png" alt="icon">
 
-> [!NOTE]
-> 本项目90%以上代码由AI生成
+以本地视频为背景的沉浸式新标签页扩展（支持 Chrome / Edge / Firefox）
 
 ![Manifest](https://img.shields.io/badge/Manifest-V3-blue)
 ![React](https://img.shields.io/badge/React-19-61dafb?logo=react)
 ![Vite](https://img.shields.io/badge/Vite-7-646cff?logo=vite)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
-每次打开新标签页，都是一段属于自己的安静时刻。
+*每次打开新标签页，都是一段属于自己的安静时刻。*
+
+</div>
+
+> [!NOTE]
+> 本项目90%以上代码由AI生成
+
+**AI 开发文档**: [docs/.ai/index.md](docs/.ai/index.md)
 
 ---
 
