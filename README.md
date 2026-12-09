@@ -1,8 +1,8 @@
-# PTab
-
 <div align=center>
 
-<img width="20%" height="auto" src="public/icon.png" alt="icon">
+<h1>PTab</h1>
+
+<img width="10%" height="auto" src="public/icon.png" alt="icon">
 
 以本地视频为背景的沉浸式新标签页扩展（支持 Chrome / Edge / Firefox）
 
