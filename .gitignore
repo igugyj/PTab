@@ -9,6 +9,7 @@ lerna-debug.log*
 
 node_modules
 output
+web-ext-artifacts
 dist
 dist-ssr
 dist-firefox

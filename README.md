@@ -34,9 +34,7 @@
 
 ## 预览
 
-![alt text](assets/image.png)
-
-![alt text](assets/image-1.png)
+![alt text](assets/PixPin_2026-12-16_22-17-21.webp)
 
 ---
 
@@ -50,8 +48,10 @@
 
 所有浏览器也可直接在 [GitHub Releases](https://github.com/igugyj/PTab/releases) 按版本下载：
 
-- `ptab-firefox.zip` — Firefox，解压后可在 `about:debugging` 临时加载，或提交 AMO 签名后安装
+- `ptab-firefox.xpi` — Firefox 签名版，下载后在 `about:addons` 右上角齿轮菜单选择「从文件安装附加组件」
 - `ptab-chrome.zip` — Chrome / Edge，解压后在扩展页开启开发者模式并「加载已解压的扩展程序」
+
+> Firefox 版为 AMO 未列出（self-hosted）签名，不会自动更新；下载新版 `ptab-firefox.xpi` 重新安装即可覆盖升级。
 
 - 动态壁纸资源推荐：[MoeWalls](https://moewalls.com/) - 提供大量免费的高清动态视频壁纸（动漫/游戏/风景等），可用于寻找个人设备或新标签页的背景灵感。
 
@@ -161,7 +161,9 @@ npm run build:firefox
 
 ## 自动发布（GitHub Actions）
 
-推送 `v*` 标签（须与 `public/manifest.json` 的 `version` 一致，例如 `v0.3.0`）后，`.github/workflows/release.yml` 会自动执行 lint、构建 Chrome 与 Firefox 版本并创建 GitHub Release，附带 `ptab-chrome.zip` 与 `ptab-firefox.zip`。也可在 Actions 页面手动触发该工作流（仅构建并上传产物，不创建 Release）。
+推送 `v*` 标签（须与 `public/manifest.json` 的 `version` 一致，例如 `v0.3.0`）后，`.github/workflows/release.yml` 会自动执行 lint、构建 Chrome 与 Firefox 版本，并用 AMO API 对 Firefox 版本做未列出签名（unlisted），最后创建 GitHub Release，附带 `ptab-chrome.zip` 与签名的 `ptab-firefox.xpi`。也可在 Actions 页面手动触发该工作流（仅构建、签名并上传产物，不创建 Release）。
+
+签名需要在仓库 Secrets 中配置 `AMO_JWT_ISSUER` 与 `AMO_JWT_SECRET`（来自 addons.mozilla.org 开发者账号的 API key）。本地也可在设置 `WEB_EXT_API_KEY` / `WEB_EXT_API_SECRET` 环境变量后执行 `npm run sign:firefox`。
 
 ---
 

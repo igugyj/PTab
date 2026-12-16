@@ -247,3 +247,10 @@ App.refreshVideos() → listVideos() 刷新元数据列表
   - 钩子：closeBundle
   - Firefox 构建时改写 output/firefox/manifest.json，注入 gecko.id、strict_min_version、chrome_settings_overrides.homepage
   - Chrome 构建不做任何修改
+
+## 发布与 Firefox 签名
+
+- `.github/workflows/release.yml` 在推送 `v*` 标签（或手动触发）时执行：lint → 校验标签与 manifest 版本 → 构建 Chrome/Firefox → `npm run lint:firefox`（web-ext lint）→ `npm run sign:firefox`（web-ext sign，AMO unlisted）→ 打包 `ptab-chrome.zip` 与 `ptab-firefox.xpi`。
+- 签名通过 GitHub Secrets `AMO_JWT_ISSUER` / `AMO_JWT_SECRET` 注入环境变量 `WEB_EXT_API_KEY` / `WEB_EXT_API_SECRET`；`web-ext-artifacts/` 为本地签名临时输出目录（已 git 忽略）。
+- 未列出签名（unlisted）用于自托管分发：Firefox 正式版可直接安装签名 XPI，但不会自动更新，用户需下载新版覆盖安装。
+- 仅标签推送会创建 GitHub Release；手动触发只构建、签名并上传 Actions artifacts。

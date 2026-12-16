@@ -20,9 +20,10 @@ npm run build:firefox    # vite build --mode firefox -> output/firefox/
 
 ## Releases (GitHub Actions)
 
-- `.github/workflows/release.yml` triggers on `v*` tag pushes and manual dispatch: `npm ci` -> lint -> guard that the tag equals `public/manifest.json` `version` (e.g. `v0.0.2`) -> build both browsers -> zip `ptab-chrome.zip` / `ptab-firefox.zip` -> create the GitHub release with `gh`.
-- The shipped extension version is `public/manifest.json` `version`; `package.json` version can drift from it — bump both before tagging or the release guard will fail.
-- Manual dispatch only builds and uploads artifacts; it does not create a release.
+- `.github/workflows/release.yml` triggers on `v*` tag pushes and manual dispatch: `npm ci` -> lint -> guard that the tag equals `public/manifest.json` `version` (e.g. `v0.0.2`) -> build both browsers -> `npm run lint:firefox` (`web-ext lint`) -> `npm run sign:firefox` (`web-ext sign --channel=unlisted` using secrets `AMO_JWT_ISSUER` / `AMO_JWT_SECRET` via `WEB_EXT_API_KEY` / `WEB_EXT_API_SECRET`) -> zip `ptab-chrome.zip` and copy the signed XPI to `ptab-firefox.xpi` -> create the GitHub release with `gh`.
+- The shipped extension version is `public/manifest.json` `version`; `package.json` version can drift from it — bump both before tagging or the release guard will fail (AMO also rejects duplicate versions).
+- Manual dispatch builds, signs and uploads artifacts (`ptab-chrome.zip`, `ptab-firefox.xpi`) without creating a release.
+- The Firefox release asset is an AMO unlisted signed XPI (self-distributed, no auto-update); `web-ext-artifacts/` is the local signing output dir and is git-ignored.
 
 ## Build / manifest quirks
 

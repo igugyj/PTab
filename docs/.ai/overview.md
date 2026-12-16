@@ -62,7 +62,15 @@ npm run build:chrome
 # Firefox
 npm run build:firefox
 # 产物输出到 output/firefox/
+
+# Firefox 校验与未列出签名（unlisted，自托管分发）
+# 需配置 WEB_EXT_API_KEY / WEB_EXT_API_SECRET（AMO API key）
+npm run lint:firefox
+npm run sign:firefox
+# 签名后的 .xpi 输出到 web-ext-artifacts/
 ```
+
+GitHub Release 中的 Firefox 产物是 `ptab-firefox.xpi`（AMO 未列出签名版），普通 Firefox 可直接通过 `about:addons` → 齿轮 → 从文件安装附加组件安装；未列出签名不会自动更新，需下载新版 XPI 覆盖安装。本地开发仍可在 `about:debugging` 临时加载 `output/firefox/manifest.json`。
 
 ### 加载到 Chrome
 

@@ -1,5 +1,14 @@
 # 更新日志
 
+## 2026-12-16
+
+### Firefox 扩展自动签名
+- package.json 新增 web-ext devDependency 及脚本 lint:firefox（web-ext lint）与 sign:firefox（web-ext sign --channel=unlisted）
+- .github/workflows/release.yml 在 Firefox 构建后执行 web-ext lint，并通过环境变量 WEB_EXT_API_KEY / WEB_EXT_API_SECRET（GitHub Secrets AMO_JWT_ISSUER / AMO_JWT_SECRET）调用 AMO 未列出签名
+- Release 的 Firefox 产物由未签名 ptab-firefox.zip 改为签名后的 ptab-firefox.xpi，Chrome 仍为 ptab-chrome.zip；签名失败时工作流直接失败
+- .gitignore 忽略本地签名输出目录 web-ext-artifacts
+- README、overview.md、architecture.md 补充签名发布流程与 Firefox 签名 XPI 安装/更新说明（未列出签名不自动更新，需下载新版覆盖安装）
+
 ## 2026-12-09
 
 ### 多视频播放列表与随机/顺序选片
