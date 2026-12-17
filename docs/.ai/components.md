@@ -244,7 +244,7 @@ pad(12); // "12"
 | ----------- | --------------------------------- |
 | .clock      | 时钟容器，user-select: none       |
 | .clock-time | flex 容器，底部对齐               |
-| .clock-hm   | 大字 HH:MM，Playfair Display 字体 |
+| .clock-hm   | 大字 HH:MM，系统衬线字体栈（var(--font-display)） |
 | .clock-sec  | 小字秒数，使用 var(--accent)      |
 | .clock-date | 日期行，大写，字间距加宽          |
 

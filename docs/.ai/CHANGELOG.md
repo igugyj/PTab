@@ -1,5 +1,12 @@
 # 更新日志
 
+## 2026-12-17
+
+### 移除 Google Fonts 远程字体依赖
+- 删除 src/App.css 顶部的 fonts.googleapis.com @import（原引入 Noto Serif SC 与 Playfair Display），新标签页不再发起外部网络请求，首屏渲染不被远程样式表阻塞，离线或无法访问 Google 时不再卡顿
+- 新增 CSS 变量 --font-serif（ui-serif、Georgia、Times New Roman、Noto Serif CJK SC、Noto Serif SC、Source Han Serif SC、Songti SC、SimSun 等系统衬线回退）与 --font-display（优先本机 Playfair Display，否则回落系统衬线）；.app、按钮、.mode-option 与时钟 .clock-hm / .clock-sec 改用变量
+- 更新 components.md 中 .clock-hm 的字体说明
+
 ## 2026-12-16
 
 ### Firefox 扩展自动签名
